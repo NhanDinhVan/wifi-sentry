@@ -1,0 +1,17 @@
+{
+  "name": "wifi-sentry",
+  "version": "0.0.1",
+  "private": true,
+   "packageManager": "pnpm@10.28.1",
+  "description": "WiFi monitoring and security platform",
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names \"BE,FE\" --prefix-colors \"cyan,magenta\" \"pnpm run be\" \"pnpm run fe\"",
+    "be": "pnpm --dir backend dev",
+    "fe": "pnpm --dir frontend dev",
+    "install": "pnpm --dir backend install && pnpm --dir frontend install",
+    "build": "pnpm --dir backend build && pnpm --dir frontend build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
