@@ -3,7 +3,7 @@ import { GraphQLClient, RequestMiddleware, ResponseMiddleware } from 'graphql-re
 /**
  * GraphQL Configuration
  */
-const GRAPHQL_ENDPOINT = process.env.NEXT_PUBLIC_GRAPHQL_URL || 'http://localhost:3001/graphql';
+const GRAPHQL_ENDPOINT = process.env.NEXT_PUBLIC_GRAPHQL_URL || 'http://localhost:3001/api/client';
 
 /**
  * Request Middleware

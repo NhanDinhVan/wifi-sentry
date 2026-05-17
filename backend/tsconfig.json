@@ -20,7 +20,8 @@
             "@database/*": ["src/databases/*"],
             "@client/*": ["src/modules/client/*"],
             "@shared/*": ["src/modules/shared/*"],
-            "@redis/*": ["src/providers/redis/*"]
+            "@redis/*": ["src/providers/redis/*"],
+            "@scanner/*": ["src/scanners/*"]
         },
         "incremental": true,
         "skipLibCheck": true,

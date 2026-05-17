@@ -7,6 +7,11 @@ import { AppModule } from './app.module'
 async function bootstrap() {
     const app = await NestFactory.create(AppModule)
 
+    app.enableCors({
+        origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+        credentials: true,
+    })
+
     app.useGlobalPipes(
         new ValidationPipe({
             whitelist: true,
@@ -17,7 +22,7 @@ async function bootstrap() {
     // Configure body parser for batched GraphQL requests
     app.use(json({ limit: '20mb' }))
 
-    const port = parseInt(process.env.PORT ?? '3000', 10)
+    const port = parseInt(process.env.PORT ?? '3001', 10)
     await app.listen(port)
 
     logBootstrapInfo(port)

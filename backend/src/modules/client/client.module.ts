@@ -1,9 +1,10 @@
 import { getGraphqlConfig } from '@config/graphql.config'
 import { Module } from '@nestjs/common'
 import { GraphQLModule } from '@nestjs/graphql'
-import { ClientUserModule } from './users/user.module'
+import { ClientUserModule } from './users/user.module.js'
+import { ClientWifiModule } from './wifi/wifi.module.js'
 
-const clientModules = [ClientUserModule]
+const clientModules = [ClientUserModule, ClientWifiModule]
 
 @Module({
     providers: [],

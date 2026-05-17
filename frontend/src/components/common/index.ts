@@ -1,9 +1,4 @@
-/**
- * Common Components - Layout, Header, Footer, etc.
- *
- * Naming Convention:
- * - File: kebab-case (e.g., main-layout.tsx, site-header.tsx)
- * - Component: PascalCase (e.g., MainLayout, SiteHeader)
- */
-
-export {};
+export { AppShell } from './app-shell';
+export { ComingSoon } from './coming-soon';
+export { Sidebar } from './sidebar';
+export { ThemeToggle } from './theme-toggle';
