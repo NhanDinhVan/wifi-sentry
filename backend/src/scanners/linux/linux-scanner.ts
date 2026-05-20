@@ -48,7 +48,9 @@ export class LinuxScanner implements IWifiScanner {
 
             const signalPercent = parseInt(signalRaw, 10)
             // nmcli reports signal as 0-100 %; convert to approximate dBm
-            const signalStrength = isNaN(signalPercent) ? undefined : this._percentToDbm(signalPercent)
+            const signalStrength = isNaN(signalPercent)
+                ? undefined
+                : this._percentToDbm(signalPercent)
 
             const channel = parseInt(chanRaw, 10)
             const freq = this._unescape(freqRaw)
@@ -116,21 +118,62 @@ export class LinuxScanner implements IWifiScanner {
     }
 
     /**
-     * Parse nmcli security string (e.g. "WPA2") into separate auth / encryption fields.
-     * nmcli combines them in the SECURITY column; we keep it simple.
+     * Parse nmcli SECURITY column value into normalised auth / encryption fields.
+     *
+     * nmcli combines protocol + cipher in one field and the exact string varies
+     * by NetworkManager version and Linux distro. This method normalises the most
+     * common variants so the compliance engine always receives clean, predictable
+     * values.
+     *
+     * Normalisation rules (evaluated in order, case-insensitive):
+     *  • empty / '--'               → Open / None
+     *  • 'None' / 'OPEN' (literal) → Open / None
+     *  • contains 'WPA3' or = 'SAE'→ WPA3 / CCMP
+     *  • contains 'WPA2' or = 'RSN'→ WPA2-Personal / CCMP
+     *  • contains 'WPA'            → WPA-Personal / TKIP
+     *  • contains 'WEP'            → WEP / WEP
+     *  • contains '802.1X' / 'EAP' → WPA2-Enterprise / CCMP
+     *  • anything else             → raw trimmed value / Unknown
      */
-    private _parseSecurity(security: string): { authentication?: string; encryption?: string } {
-        if (!security || security === '--') {
+    private _parseSecurity(security: string): { authentication: string; encryption: string } {
+        const trimmed = security.trim()
+
+        if (!trimmed || trimmed === '--') {
             return { authentication: 'Open', encryption: 'None' }
         }
 
-        const upper = security.toUpperCase()
+        const upper = trimmed.toUpperCase()
 
-        if (upper.includes('WPA3')) return { authentication: 'WPA3', encryption: 'CCMP' }
-        if (upper.includes('WPA2')) return { authentication: 'WPA2-Personal', encryption: 'CCMP' }
-        if (upper.includes('WPA')) return { authentication: 'WPA-Personal', encryption: 'TKIP' }
-        if (upper.includes('WEP')) return { authentication: 'WEP', encryption: 'WEP' }
+        // Treat literal 'None' or 'Open' values the same as an absent security field
+        if (upper === 'NONE' || upper === 'OPEN') {
+            return { authentication: 'Open', encryption: 'None' }
+        }
 
-        return { authentication: security, encryption: undefined }
+        // WPA3 — also catches 'SAE' (Simultaneous Authentication of Equals),
+        // which is the WPA3 auth method name reported by some NM versions
+        if (upper.includes('WPA3') || upper === 'SAE') {
+            return { authentication: 'WPA3', encryption: 'CCMP' }
+        }
+
+        // WPA2 — also catches 'RSN' (Robust Security Network / 802.11i)
+        if (upper.includes('WPA2') || upper === 'RSN') {
+            return { authentication: 'WPA2-Personal', encryption: 'CCMP' }
+        }
+
+        if (upper.includes('WPA')) {
+            return { authentication: 'WPA-Personal', encryption: 'TKIP' }
+        }
+
+        if (upper.includes('WEP')) {
+            return { authentication: 'WEP', encryption: 'WEP' }
+        }
+
+        // 802.1X / EAP — enterprise authentication
+        if (upper.includes('802.1X') || upper.includes('EAP')) {
+            return { authentication: 'WPA2-Enterprise', encryption: 'CCMP' }
+        }
+
+        // Unrecognised — preserve raw value so the compliance engine can flag ENC-002
+        return { authentication: trimmed, encryption: 'Unknown' }
     }
 }

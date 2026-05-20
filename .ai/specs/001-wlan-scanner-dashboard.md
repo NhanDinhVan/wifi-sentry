@@ -124,15 +124,15 @@ and sees live access points from their host adapter covered by a fullscreen scan
 
 ```typescript
 export type AccessPoint = {
-  ssid: string
-  bssid?: string
-  authentication?: string
-  encryption?: string
-  signalStrength?: number   // dBm integer (always negative; e.g. -48)
-  channel?: number
-  frequency?: string        // "2.4GHz" | "5GHz" | "6GHz" — normalised, not raw MHz
-  platform: 'linux' | 'windows' | 'macos'
-}
+  ssid: string;
+  bssid?: string;
+  authentication?: string;
+  encryption?: string;
+  signalStrength?: number; // dBm integer (always negative; e.g. -48)
+  channel?: number;
+  frequency?: string; // "2.4GHz" | "5GHz" | "6GHz" — normalised, not raw MHz
+  platform: "linux" | "windows" | "macos";
+};
 ```
 
 > **Note:** The `platform` union is the base type used inside the scanner layer. The GraphQL DTO
@@ -191,6 +191,7 @@ a `LinuxScanner` on Linux without throwing.
 **Verify:** `cd backend && pnpm dev`
 Backend starts without error. Navigate to `http://localhost:3001/graphql`.
 Run:
+
 ```graphql
 query {
   scanWifi {
@@ -205,6 +206,7 @@ query {
   }
 }
 ```
+
 Response is a JSON array (may be empty in headless CI but must not throw a 500).
 
 ---
@@ -223,10 +225,10 @@ Response is a JSON array (may be empty in headless CI but must not throw a 500).
      bssid?: string | null;
      authentication?: string | null;
      encryption?: string | null;
-     signalStrength?: number | null;   // dBm; null when scanner cannot determine
+     signalStrength?: number | null; // dBm; null when scanner cannot determine
      channel?: number | null;
      frequency?: string | null;
-     platform: string;                 // 'linux' | 'windows' | 'macos' at runtime
+     platform: string; // 'linux' | 'windows' | 'macos' at runtime
    }
    export interface ScanWifiQuery {
      scanWifi: AccessPoint[];
@@ -239,10 +241,17 @@ Response is a JSON array (may be empty in headless CI but must not throw a 500).
    export const SCAN_WIFI = gql`
      query ScanWifi {
        scanWifi {
-         ssid bssid authentication encryption signalStrength channel frequency platform
+         ssid
+         bssid
+         authentication
+         encryption
+         signalStrength
+         channel
+         frequency
+         platform
        }
      }
-   `
+   `;
    ```
 4. Create `src/features/wifi/hooks/use-wifi-scan.ts`:
    - Defines `wifiKeys` query key factory with `all` and `lists()` entries
@@ -284,16 +293,16 @@ Response is a JSON array (may be empty in headless CI but must not throw a 500).
    - WPA2 (contains "WPA2"): blue
    - WPA (contains "WPA", no digit): yellow
    - Open / anything else (including WEP, null, undefined): red
-   > WEP intentionally maps to the "open" (red) tier because it provides no meaningful security.
-   
-   **Display:** `{authentication} / {encryption}` — shows both fields concatenated with ` / `.
-   When `encryption` is null/undefined, only `authentication` is shown (no trailing ` / `).
+     > WEP intentionally maps to the "open" (red) tier because it provides no meaningful security.
+
+   **Display:** `{authentication} / {encryption}` — shows both fields concatenated with `/`.
+   When `encryption` is null/undefined, only `authentication` is shown (no trailing `/`).
    When `authentication` is null/undefined, renders `"Open"` as the label.
 
 2. Create `SignalStrengthBadge` — renders dBm value with tier label.
    - `null` / `undefined` input: renders a neutral `"N/A"` zinc badge
    - `≥ −50 dBm`: Excellent (emerald)
-   - `−50` to `−70 dBm`: Good (yellow)  
+   - `−50` to `−70 dBm`: Good (yellow)
    - `< −70 dBm`: Weak (red)
    - Display format: `{signalStrength} dBm · {tier label}` — dBm and label separated by a `·`
 
@@ -313,24 +322,26 @@ Response is a JSON array (may be empty in headless CI but must not throw a 500).
      animated WiFi SVG icon + "Scanning for networks…" label + 4 bouncing progress dots
 
 4. Create `AccessPointTable` — the primary `'use client'` component. It owns all scan state.
-   
+
    **State:**
+
    ```typescript
-   const [isScanning, setIsScanning] = useState(false);  // overlay guard
-   const [isPressed, setIsPressed] = useState(false);    // button ripple animation
+   const [isScanning, setIsScanning] = useState(false); // overlay guard
+   const [isPressed, setIsPressed] = useState(false); // button ripple animation
    const [scanError, setScanError] = useState<string | null>(null);
-   const scanStartRef = useRef<number>(0);               // wall-clock scan start
+   const scanStartRef = useRef<number>(0); // wall-clock scan start
    ```
-   
+
    **`isLoading`** from `useWifiScan` is only `true` during the initial query mount. All subsequent
    manual scans use `isScanning`, which is manually controlled. The overlay formula is:
    `<ScanOverlay visible={isLoading || isScanning} />`
-   
+
    **`handleRefresh` — the scan handler. Critical async timing requirements:**
+
    ```typescript
    const handleRefresh = async () => {
-     if (isScanning) return;  // concurrency guard
-   
+     if (isScanning) return; // concurrency guard
+
      // REQUIRED: flushSync forces React to synchronously commit the overlay-showing
      // state to the DOM before returning. Without this, React 18 automatic batching
      // can collapse setIsScanning(true) and setIsScanning(false) into a single render
@@ -340,77 +351,78 @@ Response is a JSON array (may be empty in headless CI but must not throw a 500).
        setScanError(null);
        setIsPressed(true);
      });
-   
+
      scanStartRef.current = performance.now();
      try {
        const result = await gqlRequest<ScanWifiQuery>(SCAN_WIFI);
-       queryClient.setQueryData(wifiKeys.lists(), result);  // inject directly — no invalidateQueries
+       queryClient.setQueryData(wifiKeys.lists(), result); // inject directly — no invalidateQueries
      } catch (err) {
-       setScanError(err instanceof Error ? err.message : 'Scan failed');
+       setScanError(err instanceof Error ? err.message : "Scan failed");
      } finally {
        // Hold overlay for MIN_SCAN_VISIBLE_MS (600ms) so the 200ms fade-in completes
        // before fade-out begins. Sub-100ms responses would otherwise cause a flash.
        const elapsed = performance.now() - scanStartRef.current;
        const holdMs = MIN_SCAN_VISIBLE_MS - elapsed;
-       if (holdMs > 0) await new Promise(resolve => setTimeout(resolve, holdMs));
-   
+       if (holdMs > 0)
+         await new Promise((resolve) => setTimeout(resolve, holdMs));
+
        setIsScanning(false);
        setTimeout(() => setIsPressed(false), 600);
      }
    };
    ```
-   
+
    > **Why `setQueryData` instead of `invalidateQueries`?** `invalidateQueries` re-triggers
    > `useQuery` internally, which sets TanStack Query's own `isFetching`/`isLoading` state.
    > Those state updates are subject to React 18's automatic batching and cannot be forced
    > to paint with `flushSync`. By making the request manually and calling `setQueryData`,
    > the component has full, exclusive ownership of the overlay's lifecycle.
-   
+
    **`MIN_SCAN_VISIBLE_MS = 600`** — module-level constant; must be ≥ the overlay's fade-in duration.
-   
+
    **Header bar status indicator:**
    - Loading: `ScanPulse` component (animated emerald ping dot) + "Scanning for access points…"
    - Loaded with results: static emerald dot + count + "Live" badge
    - Loaded empty: zinc dot + "No access points found"
    - Error: "Scan failed"
-   
+
    **Scan button:**
    - Disabled when `isLoading` is true (initial load guard)
    - Label changes: `isScanning` → "Scanning…", `isLoading` → "Loading…", default → "Scan"
    - Icon spins when `isScanning || isLoading`; rotates 180° on `isPressed` (button animation)
    - Ripple overlay (`animate-ping`) fires while `isPressed` is true
    - Transitions to muted zinc style when in scanning/loading state; emerald otherwise
-   
+
    **Error banner:** Shown when `isError || scanError` — both TanStack Query errors and manual
    scan errors are surfaced inline. Error message priority: `scanError` → `error.message` →
    fallback string mentioning port 3001.
-   
+
    **Table loading state:** `TableSkeleton` — 6 rows, each cell contains a `bg-zinc-200 animate-pulse`
    block with staggered `animationDelay` based on `(i * 80)ms`.
-   
+
    **Empty state:** WiFi SVG icon + "No access points found" + "Click Scan to discover nearby networks"
-   
+
    **Table row key:** `${ap.bssid ?? ap.ssid}-${idx}` — BSSID is preferred since it's globally unique;
    falls back to SSID + index for hidden networks that have no BSSID.
-   
+
    **BSSID column:** Rendered in `font-mono text-xs`; shows `—` (em dash) when null.
-   
+
    **Footer:** Shown only when `!isLoading && count > 0` — displays:
    "Passive scan — read-only. No packets injected or transmitted."
-   
+
    **Development debug logs (guarded by `process.env.NODE_ENV === 'development'`):**
    - `[WifiScan] overlay shown, request starting` — logged before request begins
    - `[WifiScan] request resolved in {n}ms` — logged after `gqlRequest` returns
    - `[WifiScan] overlay hidden after {n}ms` — logged before `setIsScanning(false)`
-   These allow engineers to verify whether sub-frame resolution is causing the intermittent
-   overlay-miss bug (see Known Constraints).
+     These allow engineers to verify whether sub-frame resolution is causing the intermittent
+     overlay-miss bug (see Known Constraints).
 
 5. Update `frontend/src/app/page.tsx` to render `<AppShell>` with:
    - `title="WiFi Scanner"`
    - `description="Live WLAN discovery and security assessment"`
    - `icon={WifiIcon}` — inline SVG of a WiFi symbol
    - Child: `<AccessPointTable />`
-   
+
    > Note: The original spec described the page title as "WiFi Sentry — Live Scanner". The
    > actual implementation uses `AppShell` with `title="WiFi Scanner"`, which renders inside
    > the shell's layout header. The browser tab title remains "WiFi Sentry" (from `layout.tsx` metadata).
@@ -427,6 +439,7 @@ Response is a JSON array (may be empty in headless CI but must not throw a 500).
 
 **Verify:**
 Manual: `npm run dev` at workspace root. Open `http://localhost:3000`.
+
 - `AppShell` renders with header title "WiFi Scanner"
 - Table renders with correct column headers
 - On Linux: clicking "Scan" shows the fullscreen overlay immediately, then populates rows
@@ -446,7 +459,7 @@ Manual: `npm run dev` at workspace root. Open `http://localhost:3000`.
    `frontend/src/app/layout.tsx`, placed **after** `{children}` inside `<Providers>` so it renders
    above all page content in z-order. Import from `sonner`.
 3. Create `frontend/src/app/not-found.tsx` as a `'use client'` component that:
-   - Calls `toast.error('Page not found — redirected to dashboard.')` and then `router.replace('/')` 
+   - Calls `toast.error('Page not found — redirected to dashboard.')` and then `router.replace('/')`
      together inside a single `useEffect` (with `[router]` dependency)
    - Renders a minimal `<div className="flex min-h-screen items-center justify-center bg-zinc-950">`
      fallback while the redirect completes — dark background matches the app shell; avoids a
@@ -461,6 +474,7 @@ Manual: `npm run dev` at workspace root. Open `http://localhost:3000`.
 
 **Verify:**
 Manual: navigate to `http://localhost:3000/abcxyz`.
+
 - Toast appears: "Page not found — redirected to dashboard."
 - URL changes to `http://localhost:3000/`
 - No console errors; no infinite redirect loop
@@ -561,6 +575,7 @@ staggered radar ping rings, an animated WiFi icon, status text, and bouncing pro
 
 **Mount strategy:** Always mounted. Visibility is CSS-only via opacity and `visibility`.
 Conditional mounting was rejected because:
+
 1. Mounting the DOM node takes time; on fast scans the element may not be in the DOM yet when
    the state changes to hidden, causing the fade-in to be skipped entirely.
 2. `visibility: hidden` + `opacity: 0` achieves the same visual result as unmounting while
@@ -595,8 +610,12 @@ generated CSS), not by the order of classes in the HTML. Which `pointer-events` 
 was non-deterministic across Tailwind versions and scan orders.
 
 **Fix:** Use `cn()` with a ternary so the two classes are mutually exclusive:
+
 ```tsx
-cn('...base...', visible ? 'pointer-events-auto ...' : 'pointer-events-none ...')
+cn(
+  "...base...",
+  visible ? "pointer-events-auto ..." : "pointer-events-none ...",
+);
 ```
 
 **Rule for the codebase:** Never write conditional Tailwind classes as raw template literal
@@ -720,9 +739,7 @@ If `execFile` throws `ENOENT` for `AIRPORT_PATH`, the scanner will surface an un
 through the GraphQL resolver. A future hardening task should catch `ENOENT` specifically and
 return an empty array with a logged warning rather than a 500 response.
 
-
 A cross-platform scanner abstraction layer, a `scanWifi` GraphQL query, and a Next.js
 dashboard page that displays detected access points with security and signal-strength
 badges. Done when a user on Linux, Windows, or macOS opens the app, clicks Refresh,
 and sees live access points from their host adapter.
-

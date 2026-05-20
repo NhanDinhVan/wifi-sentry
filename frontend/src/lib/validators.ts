@@ -57,3 +57,23 @@ export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;
 export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
 export type UpdateUserFormData = z.infer<typeof updateUserSchema>;
+
+// AI config schema
+export const aiConfigSchema = z
+  .object({
+    provider: z.enum(['openai', 'ollama', 'claude', 'custom']),
+    baseUrl: z.string(),
+    apiKey: z.string(),
+    model: z.string().min(1, 'Model name is required'),
+  })
+  .superRefine((data, ctx) => {
+    if ((data.provider === 'ollama' || data.provider === 'custom') && !data.baseUrl.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Base URL is required for Ollama and Custom providers',
+        path: ['baseUrl'],
+      });
+    }
+  });
+
+export type AiConfigFormValues = z.infer<typeof aiConfigSchema>;

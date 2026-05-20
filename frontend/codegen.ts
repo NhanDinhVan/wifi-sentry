@@ -21,15 +21,21 @@ const config: CodegenConfig = {
   schema: GRAPHQL_ENDPOINT,
 
   // GraphQL documents to scan for operations
-  documents: ['src/**/*.{ts,tsx}', '!src/graphql/generated/**'],
+  documents: [
+    'src/**/*.{ts,tsx}',
+    '!src/graphql/generated/**',
+    '!src/graphql/operations/user.operations.ts',
+    '!src/graphql/fragments/user.fragments.ts',
+  ],
 
   // Ignore errors when schema is unavailable (for CI/CD)
   ignoreNoDocuments: true,
 
   generates: {
-    // Generate types file
+    // Generate types file — schema types only (no operation types to avoid
+    // duplicate declarations with typescript-operations)
     'src/graphql/generated/types.ts': {
-      plugins: ['typescript', 'typescript-operations'],
+      plugins: ['typescript'],
       config: {
         // Use strict TypeScript
         strictScalars: true,
@@ -56,6 +62,7 @@ const config: CodegenConfig = {
       config: {
         strictScalars: true,
         skipTypename: false,
+        preResolveTypes: false,
         rawRequest: false,
         // Error policy
         errorType: 'Error',

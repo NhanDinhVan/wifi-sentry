@@ -2,7 +2,10 @@
 
 import { useState, useRef } from 'react';
 import { flushSync } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { useWifiScan, wifiKeys } from '../hooks/use-wifi-scan';
 import { gqlRequest } from '@/graphql/client';
 import { SCAN_WIFI } from '../services/wifi.operations';
@@ -46,6 +49,7 @@ function ScanPulse() {
 const MIN_SCAN_VISIBLE_MS = 600;
 
 export function AccessPointTable() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { data: accessPoints, isLoading, isError, error } = useWifiScan();
   const [isPressed, setIsPressed] = useState(false);
@@ -248,8 +252,18 @@ export function AccessPointTable() {
                 accessPoints.map((ap, idx) => (
                   <tr
                     key={`${ap.bssid ?? ap.ssid}-${idx}`}
-                    className="group border-b border-zinc-100 transition-colors last:border-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-800/20"
+                    className={cn(
+                      'group border-b border-zinc-100 transition-colors last:border-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-800/20',
+                      'cursor-pointer'
+                    )}
                     style={{ animationDelay: `${idx * 30}ms` }}
+                    onClick={() => {
+                      if (!ap.bssid) {
+                        toast.error('Cannot view details: BSSID unavailable for this access point');
+                        return;
+                      }
+                      router.push('/access-points/' + ap.bssid.replaceAll(':', '-'));
+                    }}
                   >
                     <td className="px-4 py-3.5 font-medium text-zinc-900 dark:text-zinc-100">
                       <div className="flex items-center gap-2">
